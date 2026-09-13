@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  newSchoolFromForm, newSchoolSchema, passwordSchema, toFieldErrors,
+  accountFromForm, newSchoolFromForm, newSchoolSchema, passwordSchema, personAccountSchema, toFieldErrors,
 } from '@/lib/platform/validation'
 
 function form(values: Record<string, string>) {
@@ -46,5 +46,22 @@ describe('passwordSchema', () => {
     const r = passwordSchema.safeParse({ current: '', password: 'longenough1', confirm: 'longenough1' })
     expect(r.success).toBe(false)
     expect(toFieldErrors(r.error!)).toEqual({ current: 'Enter your current password' })
+  })
+})
+
+describe('personAccountSchema / accountFromForm', () => {
+  it('uses the given name message and reads prefixed fields', () => {
+    const fd = new FormData()
+    fd.set('teacherFullName', '')
+    fd.set('teacherEmail', 'Hina@School.PK')
+    fd.set('teacherPhone', '')
+    const schema = personAccountSchema("Enter the teacher's name")
+
+    const bad = schema.safeParse(accountFromForm(fd, 'teacher'))
+    expect(toFieldErrors(bad.error!)).toEqual({ fullName: "Enter the teacher's name" })
+
+    fd.set('teacherFullName', 'Hina Khan')
+    const good = schema.safeParse(accountFromForm(fd, 'teacher'))
+    expect(good.data).toEqual({ fullName: 'Hina Khan', email: 'hina@school.pk', phone: null })
   })
 })

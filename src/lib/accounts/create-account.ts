@@ -25,6 +25,11 @@ export class ReservedEmailError extends Error {
   }
 }
 
+export function assertNotReservedEmail(email: string, accountDomain: string): void {
+  const domain = email.slice(email.lastIndexOf('@') + 1).toLowerCase()
+  if (domain === accountDomain.toLowerCase()) throw new ReservedEmailError(accountDomain)
+}
+
 export async function createAccount(
   admin: SupabaseClient,
   input: {
@@ -36,10 +41,7 @@ export async function createAccount(
   },
   accountDomain: string,
 ): Promise<Credentials> {
-  if (input.email) {
-    const domain = input.email.slice(input.email.lastIndexOf('@') + 1).toLowerCase()
-    if (domain === accountDomain.toLowerCase()) throw new ReservedEmailError(accountDomain)
-  }
+  if (input.email) assertNotReservedEmail(input.email, accountDomain)
 
   let username: string | null = null
   let authEmail: string

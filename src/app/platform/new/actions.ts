@@ -5,12 +5,13 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { serverEnv } from '@/lib/env'
 import { newSchoolFromForm, newSchoolSchema, toFieldErrors } from '@/lib/platform/validation'
 import { createSchoolWithAdmin, SlugTakenError } from '@/lib/platform/schools'
-import { AccountExistsError, ReservedEmailError, type Credentials } from '@/lib/accounts/create-account'
+import { AccountExistsError, ReservedEmailError } from '@/lib/accounts/create-account'
+import { MemberExistsError, type MemberResult } from '@/lib/accounts/add-member'
 
 export type NewSchoolState = {
   errors: Record<string, string>
   values: Record<string, string>
-  created: { schoolId: string; schoolName: string; credentials: Credentials } | null
+  created: { schoolId: string; schoolName: string; credentials: MemberResult } | null
 }
 
 export async function createSchoolAction(_prev: NewSchoolState, formData: FormData): Promise<NewSchoolState> {
@@ -30,7 +31,9 @@ export async function createSchoolAction(_prev: NewSchoolState, formData: FormDa
     return { errors: {}, values: {}, created: { schoolId, schoolName: parsed.data.name, credentials } }
   } catch (e) {
     if (e instanceof SlugTakenError) return { errors: { slug: e.message }, values, created: null }
-    if (e instanceof AccountExistsError || e instanceof ReservedEmailError) return { errors: { 'admin.email': e.message }, values, created: null }
+    if (e instanceof AccountExistsError || e instanceof ReservedEmailError || e instanceof MemberExistsError) {
+      return { errors: { 'admin.email': e.message }, values, created: null }
+    }
     throw e
   }
 }

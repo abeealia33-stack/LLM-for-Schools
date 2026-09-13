@@ -45,7 +45,7 @@ describe('createSchoolWithAdmin', () => {
     const { data: membership } = await admin
       .from('memberships').select('role, active').eq('school_id', schoolId).eq('user_id', credentials.userId).single()
     expect(membership).toEqual({ role: 'admin', active: true })
-    expect(await canSignIn(credentials.login, credentials.temporaryPassword)).toBe(true)
+    expect(await canSignIn(credentials.login, credentials.temporaryPassword!)).toBe(true)
   })
 
   it('uses the email as login when one is given', async () => {
@@ -54,7 +54,7 @@ describe('createSchoolWithAdmin', () => {
       adminClient(), schoolInput({ admin: { fullName: 'Hina', email, phone: null } }), DOMAIN,
     )
     expect(credentials.login).toBe(email)
-    expect(await canSignIn(email, credentials.temporaryPassword)).toBe(true)
+    expect(await canSignIn(email, credentials.temporaryPassword!)).toBe(true)
   })
 
   it('throws SlugTakenError and leaves no extra school or user behind', async () => {
@@ -89,8 +89,22 @@ describe('school admin management', () => {
 
     const reset = await resetSchoolAdminPassword(admin, schoolId, second.userId)
     expect(reset.login).toBe(second.login)
-    expect(await canSignIn(second.login, second.temporaryPassword)).toBe(false)
+    expect(await canSignIn(second.login, second.temporaryPassword!)).toBe(false)
     expect(await canSignIn(reset.login, reset.temporaryPassword)).toBe(true)
+  })
+
+  it('re-adds a removed admin by email by reactivating the same account', async () => {
+    const admin = adminClient()
+    const adminEmail = `${TEST_PREFIX}${randomUUID().slice(0, 8)}@school.test`
+    const { schoolId, credentials: first } = await createSchoolWithAdmin(
+      admin, schoolInput({ admin: { fullName: 'Hina', email: adminEmail, phone: null } }), DOMAIN,
+    )
+    const second = await addSchoolAdmin(admin, schoolId, { fullName: 'Other', email: null, phone: null }, DOMAIN)
+    await removeSchoolAdmin(admin, schoolId, first.userId)
+
+    const again = await addSchoolAdmin(admin, schoolId, { fullName: 'Hina', email: adminEmail, phone: null }, DOMAIN)
+    expect(again).toMatchObject({ userId: first.userId, linked: true, temporaryPassword: null })
+    expect(second.linked).toBe(false)
   })
 
   it('suspends and reactivates a school', async () => {

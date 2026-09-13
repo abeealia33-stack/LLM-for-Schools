@@ -15,16 +15,19 @@ function isTimeZone(tz: string): boolean {
   }
 }
 
-export const adminAccountSchema = z.object({
-  fullName: z.string().trim().min(1, "Enter the admin's name").max(120),
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .refine((v) => v === '' || EMAIL.test(v), 'Enter a valid email')
-    .transform((v) => (v === '' ? null : v)),
-  phone: optionalText(30),
-})
+export const personAccountSchema = (nameMessage: string) =>
+  z.object({
+    fullName: z.string().trim().min(1, nameMessage).max(120),
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .refine((v) => v === '' || EMAIL.test(v), 'Enter a valid email')
+      .transform((v) => (v === '' ? null : v)),
+    phone: optionalText(30),
+  })
+
+export const adminAccountSchema = personAccountSchema("Enter the admin's name")
 
 export const newSchoolSchema = z.object({
   name: z.string().trim().min(2, 'Enter the school name').max(120),
@@ -50,11 +53,20 @@ export const passwordSchema = z
 
 export type NewSchoolInput = z.infer<typeof newSchoolSchema>
 export type AdminAccountInput = z.infer<typeof adminAccountSchema>
+export type PersonAccountInput = AdminAccountInput
 
 const text = (fd: FormData, key: string) => String(fd.get(key) ?? '')
 
+export function accountFromForm(fd: FormData, prefix: string): unknown {
+  return {
+    fullName: text(fd, `${prefix}FullName`),
+    email: text(fd, `${prefix}Email`),
+    phone: text(fd, `${prefix}Phone`),
+  }
+}
+
 export function adminAccountFromForm(fd: FormData): unknown {
-  return { fullName: text(fd, 'adminFullName'), email: text(fd, 'adminEmail'), phone: text(fd, 'adminPhone') }
+  return accountFromForm(fd, 'admin')
 }
 
 export function newSchoolFromForm(fd: FormData): unknown {

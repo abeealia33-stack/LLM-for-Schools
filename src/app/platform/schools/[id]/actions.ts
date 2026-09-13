@@ -9,9 +9,10 @@ import {
   addSchoolAdmin, LastAdminError, NotSchoolAdminError, removeSchoolAdmin,
   resetSchoolAdminPassword, setSchoolStatus,
 } from '@/lib/platform/schools'
-import { AccountExistsError, ReservedEmailError, type Credentials } from '@/lib/accounts/create-account'
+import { AccountExistsError, ReservedEmailError } from '@/lib/accounts/create-account'
+import { MemberExistsError, type MemberResult } from '@/lib/accounts/add-member'
 
-export type AddAdminState = { errors: Record<string, string>; created: Credentials | null }
+export type AddAdminState = { errors: Record<string, string>; created: MemberResult | null }
 export type RowState = { error: string | null; reset: { login: string; temporaryPassword: string } | null }
 
 const id = z.uuid()
@@ -25,7 +26,9 @@ export async function addAdminAction(schoolId: string, _prev: AddAdminState, for
     revalidatePath(`/platform/schools/${schoolId}`)
     return { errors: {}, created }
   } catch (e) {
-    if (e instanceof AccountExistsError || e instanceof ReservedEmailError) return { errors: { email: e.message }, created: null }
+    if (e instanceof AccountExistsError || e instanceof ReservedEmailError || e instanceof MemberExistsError) {
+      return { errors: { email: e.message }, created: null }
+    }
     throw e
   }
 }
