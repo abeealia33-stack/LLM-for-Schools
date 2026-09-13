@@ -35,3 +35,9 @@ export async function requireMember(
   if (memberships.length === 0) leave(ctx)
   return { ctx, memberships }
 }
+
+export async function requireSchoolAdmin(): Promise<{ ctx: AccountContext; school: Membership }> {
+  const { ctx, memberships } = await requireMember(['admin'])
+  // my_memberships() orders by school name; multi-school admins use the first (no switcher yet)
+  return { ctx, school: memberships[0] }
+}
