@@ -79,6 +79,11 @@ export async function addMember(
 
 export async function cleanupTestData() {
   const admin = adminClient()
+  const { data: testSchools } = await admin.from('schools').select('id').like('slug', `${TEST_PREFIX}%`)
+  for (const s of testSchools ?? []) {
+    const { data: files } = await admin.storage.from('school-logos').list(s.id)
+    if (files?.length) await admin.storage.from('school-logos').remove(files.map((f) => `${s.id}/${f.name}`))
+  }
   await admin.from('schools').delete().like('slug', `${TEST_PREFIX}%`)
   // listUsers is paginated; test runs create well under 1000 users
   const { data } = await admin.auth.admin.listUsers({ perPage: 1000 })

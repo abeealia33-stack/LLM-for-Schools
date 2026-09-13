@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { teacherAccountFromForm, teacherAccountSchema } from '@/lib/school/validation'
+import {
+  schoolSettingsFromForm, schoolSettingsSchema, teacherAccountFromForm, teacherAccountSchema,
+} from '@/lib/school/validation'
 import { toFieldErrors } from '@/lib/platform/validation'
 
 function form(values: Record<string, string>) {
@@ -21,5 +23,21 @@ describe('teacherAccountSchema', () => {
       teacherAccountFromForm(form({ teacherFullName: '', teacherEmail: 'nope', teacherPhone: '' })),
     )
     expect(toFieldErrors(r.error!)).toEqual({ fullName: "Enter the teacher's name", email: 'Enter a valid email' })
+  })
+})
+
+describe('schoolSettingsSchema', () => {
+  it('accepts valid settings and blanks academic year to null', () => {
+    const r = schoolSettingsSchema.safeParse(
+      schoolSettingsFromForm(form({ name: ' City School ', brandColor: '#1D4ED8', timeZone: 'Asia/Karachi', academicYear: '' })),
+    )
+    expect(r.data).toEqual({ name: 'City School', brandColor: '#1D4ED8', timeZone: 'Asia/Karachi', academicYear: null })
+  })
+
+  it('rejects a bad colour, time zone and short name', () => {
+    const r = schoolSettingsSchema.safeParse(
+      schoolSettingsFromForm(form({ name: 'A', brandColor: 'blue', timeZone: 'Mars/Base', academicYear: '2026-27' })),
+    )
+    expect(Object.keys(toFieldErrors(r.error!)).sort()).toEqual(['brandColor', 'name', 'timeZone'])
   })
 })
