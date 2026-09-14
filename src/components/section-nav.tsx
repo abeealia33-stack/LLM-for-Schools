@@ -2,18 +2,16 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
-const LINKS = [
-  { href: '/admin', label: 'Dashboard' },
-  { href: '/admin/teachers', label: 'Teachers' },
-  { href: '/admin/settings', label: 'Settings' },
-]
+export type NavLink = { href: string; label: string; exact?: boolean }
 
-export function AdminNav() {
+export function SectionNav({ links, label }: { links: NavLink[]; label: string }) {
   const pathname = usePathname()
   return (
-    <nav className="mx-auto flex max-w-5xl flex-wrap gap-1 px-4" aria-label="School admin">
-      {LINKS.map((link) => {
-        const active = link.href === '/admin' ? pathname === '/admin' : pathname.startsWith(link.href)
+    <nav className="flex flex-wrap gap-1" aria-label={label}>
+      {links.map((link) => {
+        const active = link.exact
+          ? pathname === link.href
+          : pathname === link.href || pathname.startsWith(`${link.href}/`)
         return (
           <Link
             key={link.href}
