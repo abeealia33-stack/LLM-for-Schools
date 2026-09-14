@@ -32,3 +32,17 @@ export function nextUsernameCandidate(base: string, taken: ReadonlySet<string>):
   while (taken.has(`${base}${n}`)) n++
   return `${base}${n}`
 }
+
+const clip = (local: string, max: number) => local.slice(0, max).replace(/\.+$/g, '') || 'user'
+
+/** `Ali Khan` in `Grade 7B` → `ali.7b`; parts are clipped so the guardian base stays within 30 characters. */
+export function studentUsernameBase(studentName: string, className: string): string {
+  const first = studentName.trim().split(/\s+/)[0] ?? ''
+  const words = className.trim().split(/\s+/)
+  const section = words[words.length - 1] ?? ''
+  return `${clip(usernameLocal(first), 12)}.${clip(usernameLocal(section), 10)}`
+}
+
+export function guardianUsernameBase(studentBase: string): string {
+  return `${studentBase}.parent`
+}

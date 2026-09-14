@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  formatUsername, internalEmailFor, nextUsernameCandidate, slugify, usernameLocal,
+  formatUsername, guardianUsernameBase, internalEmailFor, nextUsernameCandidate, slugify, studentUsernameBase,
+  usernameLocal,
 } from '@/lib/accounts/credentials'
 
 describe('slugify', () => {
@@ -35,5 +36,19 @@ describe('nextUsernameCandidate', () => {
   it('returns the base when free, else appends the first free number', () => {
     expect(nextUsernameCandidate('admin', new Set())).toBe('admin')
     expect(nextUsernameCandidate('admin', new Set(['admin', 'admin2']))).toBe('admin3')
+  })
+})
+
+describe('student and guardian username bases', () => {
+  it('uses the first name and the last word of the class name', () => {
+    expect(studentUsernameBase('Ali Khan', 'Grade 7B')).toBe('ali.7b')
+    expect(studentUsernameBase('  Muhammad-Abdullah Rehman ', 'Nursery')).toBe('muhammad.abd.nursery')
+    expect(guardianUsernameBase('ali.7b')).toBe('ali.7b.parent')
+  })
+
+  it('keeps guardian bases within the 30-character username limit', () => {
+    const base = studentUsernameBase('Aaaaaaaaaaaaaaaaaaaaaaaa', 'Class Bbbbbbbbbbbbbbbbbbbb')
+    expect(guardianUsernameBase(base).length).toBeLessThanOrEqual(30)
+    expect(base).not.toMatch(/\.$/)
   })
 })

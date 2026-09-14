@@ -18,7 +18,7 @@ export class NotSchoolTeacherError extends Error {
   }
 }
 
-async function assertActiveTeacher(admin: SupabaseClient, schoolId: string, userId: string) {
+export async function assertActiveTeacher(admin: SupabaseClient, schoolId: string, userId: string): Promise<void> {
   const { data, error } = await admin
     .from('memberships')
     .select('active')
