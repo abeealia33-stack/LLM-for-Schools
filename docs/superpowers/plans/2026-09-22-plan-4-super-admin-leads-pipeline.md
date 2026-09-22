@@ -278,10 +278,20 @@ create policy lead_events_select_super_admin on public.lead_events
   using (public.is_super_admin());
 ```
 
-- [ ] **Step 4: Reset the local database and run the test**
+- [ ] **Step 4: Push the migration and run the test**
 
-Run: `npx supabase db reset` then `npm run test:db -- leads-schema`
+This project has no local Supabase — migrations go to a hosted project, as `README.md`
+describes. Do **not** run `npx supabase db reset`; it targets a local database that does
+not exist here and Docker is not installed.
+
+Run: `npx supabase db push` (after `npx supabase login` and
+`npx supabase link --project-ref <test project ref>`, both interactive), then
+`npm run test:db -- leads-schema`
 Expected: PASS, all tests.
+
+Migrations are append-only once pushed (`README.md`), and `20260919000001_demo_requests.sql`
+is already pushed — which is exactly why this task renames the table in a new migration
+rather than editing that one.
 
 - [ ] **Step 5: Commit**
 
