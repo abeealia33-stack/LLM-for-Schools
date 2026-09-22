@@ -38,3 +38,8 @@ Then `npm run dev` and open http://localhost:3000.
 
 - Migrations in `supabase/migrations` are append-only once pushed: add a new migration instead of editing a pushed one.
 - Never link to `/logout` with `next/link` — prefetching would sign users out. Use a plain `<a>` or a form.
+- The landing page at `/` and `/login` are the only pages a signed-out visitor can reach; the list lives in
+  `src/lib/supabase/proxy.ts`. Everything else redirects to `/login`.
+- A `'use server'` module may only export async functions. Form state types and their initial values belong in
+  a plain module (see `src/lib/marketing/form-state.ts`), not next to the action.
+- Marketing pages use the ink-and-paper palette defined in `src/app/globals.css`; the app itself stays light.

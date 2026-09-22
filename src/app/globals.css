@@ -28,3 +28,87 @@ body {
     @apply rounded-lg border border-gray-200 bg-white p-4 shadow-sm;
   }
 }
+
+/* Marketing site: ink-and-paper palette. The app itself stays light; these tokens are
+   used only by the landing page, which is its own visual world. */
+@theme {
+  --color-ink: #0d1b3e;
+  --color-ink-deep: #060e24;
+  --color-ink-line: #24355f;
+  --color-paper: #f7f1e3;
+  --color-paper-mute: #9ba7c7;
+  --color-marigold: #e8a33d;
+  --color-margin-rule: #c2442f;
+  --color-entry-homework: #5b8def;
+  --color-entry-classwork: #4caf7d;
+  --color-entry-test: #e8873d;
+  --color-entry-notice: #8894b0;
+  --color-entry-consent: #a57bd8;
+  --font-display: Georgia, 'Times New Roman', serif;
+}
+
+@layer components {
+  /* The page sits on ink; ruled lines echo a diary page, at the body line rhythm. */
+  .marketing {
+    /* next/font defines --font-fraunces on this element, so the display face resolves here,
+       not in :root where @theme puts its tokens. */
+    --font-display: var(--font-fraunces), Georgia, 'Times New Roman', serif;
+    @apply bg-ink text-paper;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 31px,
+      color-mix(in oklab, var(--color-ink-line) 55%, transparent) 31px,
+      color-mix(in oklab, var(--color-ink-line) 55%, transparent) 32px
+    );
+  }
+  .marketing-shell {
+    @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
+  }
+  /* The red rule down a school notebook's left margin. */
+  .margin-rule {
+    @apply relative;
+  }
+  .margin-rule::before {
+    content: '';
+    @apply pointer-events-none absolute inset-y-0 left-0 w-px bg-margin-rule/45;
+  }
+  .btn-marigold {
+    @apply inline-flex items-center justify-center rounded-full bg-marigold px-6 py-3 font-medium text-ink-deep
+      transition-colors hover:bg-[#f2b558] focus-visible:outline-2 focus-visible:outline-offset-2
+      focus-visible:outline-marigold disabled:opacity-60;
+  }
+  .btn-ghost-paper {
+    @apply inline-flex items-center justify-center rounded-full border border-paper/35 px-6 py-3 font-medium
+      text-paper transition-colors hover:border-paper/70 hover:bg-paper/5 focus-visible:outline-2
+      focus-visible:outline-offset-2 focus-visible:outline-paper;
+  }
+  /* Keeps the headline readable over the scene without hiding it. */
+  .hero-scrim {
+    background: linear-gradient(180deg, rgba(13, 27, 62, 0.88) 0%, rgba(13, 27, 62, 0.74) 100%);
+  }
+  @media (min-width: 768px) {
+    .hero-scrim {
+      background: linear-gradient(
+        97deg,
+        var(--color-ink) 10%,
+        rgba(13, 27, 62, 0.9) 38%,
+        rgba(13, 27, 62, 0.1) 74%
+      );
+    }
+  }
+  .input-ink {
+    @apply mt-1 block w-full rounded-lg border border-ink-line bg-ink-deep/70 px-3 py-2.5 text-base text-paper
+      placeholder:text-paper-mute/60 focus:border-marigold focus:outline-none focus:ring-2 focus:ring-marigold/30;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marketing *,
+  .marketing *::before,
+  .marketing *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
