@@ -247,8 +247,11 @@ export async function dueFollowUps(supabase: SupabaseClient, today: string): Pro
  * The ONLY writer of leads.stage anywhere in the app. Board card, table row and lead page
  * all come through here, which is why adding drag-and-drop later is a UI change only.
  *
- * Writes the stage and exactly one event together. The DB checks in the migration are the
- * backstop for the three stages needing more information; the zod schema is the message.
+ * Writes the stage and exactly one event together, in one transaction, via move_lead_stage.
+ * The timestamp comes from the database's clock for the same reason: an app server whose
+ * clock drifts would otherwise stamp a move as happening before the lead existed.
+ * The DB checks in the migration are the backstop for the three stages needing more
+ * information; the zod schema is the message.
  */
 export async function moveLeadStage(
   admin: SupabaseClient,
@@ -256,33 +259,17 @@ export async function moveLeadStage(
   actorId: string,
   input: MoveInput,
 ): Promise<void> {
-  const lead = await leadById(admin, leadId)
-  if (!lead) throw new LeadNotFoundError()
-  if (lead.stage === input.to) throw new SameStageError()
-
   const losing = input.to === 'lost'
-  const lostSuffix = input.lostNote ? ` — ${input.lostNote}` : ''
-  const { error } = await admin
-    .from('leads')
-    .update({
-      stage: input.to,
-      stage_changed_at: new Date().toISOString(),
-      // Scheduling keeps the new date; every other move leaves the old one alone.
-      ...(input.to === 'demo_scheduled' ? { demo_at: new Date(input.demoAt).toISOString() } : {}),
-      // Reopening a lost lead must not leave its old reason behind (SA-13).
-      lost_reason: losing ? (input.lostReason as LostReason) : null,
-      lost_note: losing && input.lostNote !== '' ? input.lostNote : null,
-    })
-    .eq('id', leadId)
-  if (error) throw error
-
-  const { error: eErr } = await admin.from('lead_events').insert({
-    lead_id: leadId,
-    actor_id: actorId,
-    kind: 'stage',
-    from_stage: lead.stage,
-    to_stage: input.to,
-    body: losing ? `Lost: ${input.lostReason}${lostSuffix}` : null,
+  const { data, error } = await admin.rpc('move_lead_stage', {
+    p_lead: leadId,
+    p_actor: actorId,
+    p_to: input.to,
+    // Only a scheduling move carries a date; the function ignores it otherwise.
+    p_demo_at: input.to === 'demo_scheduled' ? new Date(input.demoAt).toISOString() : null,
+    p_lost_reason: losing ? (input.lostReason as LostReason) : null,
+    p_lost_note: losing && input.lostNote !== '' ? input.lostNote : null,
   })
-  if (eErr) throw eErr
+  if (error) throw error
+  if (data === 'not_found') throw new LeadNotFoundError()
+  if (data === 'same_stage') throw new SameStageError()
 }
