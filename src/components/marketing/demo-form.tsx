@@ -82,7 +82,24 @@ export function DemoForm() {
         hint="An email or a phone number — whichever suits you."
       />
       <Field label="Phone" name="phone" type="tel" error={state.errors.phone} defaultValue={state.values.phone} />
-      <Field label="City" name="city" error={state.errors.city} defaultValue={state.values.city} wide />
+      <Field label="City" name="city" error={state.errors.city} defaultValue={state.values.city} />
+      <label className="block">
+        <span className="text-sm text-paper-mute">Your role</span>
+        <select name="role" defaultValue={state.values.role ?? ''} className="input-ink">
+          <option value="">Prefer not to say</option>
+          <option value="principal">Principal</option>
+          <option value="owner">Owner</option>
+          <option value="admin">Administrator</option>
+          <option value="other">Something else</option>
+        </select>
+      </label>
+      <Field
+        label="Roughly how many students"
+        name="studentCount"
+        type="number"
+        error={state.errors.studentCount}
+        defaultValue={state.values.studentCount}
+      />
       <label className="block sm:col-span-2">
         <span className="text-sm text-paper-mute">Anything we should know</span>
         <textarea

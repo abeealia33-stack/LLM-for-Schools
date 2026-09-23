@@ -1,8 +1,6 @@
 import Link from 'next/link'
 import { requireSuperAdmin } from '@/lib/auth/guards'
 import { createClient } from '@/lib/supabase/server'
-import { listDemoRequests } from '@/lib/marketing/demo-requests'
-import { DemoRequestsPanel } from '@/components/platform/demo-requests-panel'
 
 type OverviewRow = {
   id: string
@@ -26,7 +24,6 @@ export default async function SchoolsPage({
   const supabase = await createClient()
   const { data, error } = await supabase.rpc('platform_school_overview')
   if (error) throw error
-  const demoRequests = await listDemoRequests(supabase)
 
   const term = q.trim().toLowerCase()
   const rows = (data as OverviewRow[]).filter(
@@ -84,8 +81,6 @@ export default async function SchoolsPage({
           </table>
         </div>
       )}
-
-      <DemoRequestsPanel rows={demoRequests} />
     </div>
   )
 }

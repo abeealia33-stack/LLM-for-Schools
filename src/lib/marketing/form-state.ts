@@ -1,6 +1,15 @@
 export type DemoRequestState = {
   errors: Record<string, string>
-  values: { schoolName?: string; contactName?: string; email?: string; phone?: string; city?: string; message?: string }
+  values: {
+    schoolName?: string
+    contactName?: string
+    email?: string
+    phone?: string
+    city?: string
+    message?: string
+    role?: string
+    studentCount?: string
+  }
   sent: { schoolName: string } | null
 }
 
