@@ -45,7 +45,10 @@ export function NewSchoolForm({ timeZones }: { timeZones: string[] }) {
         <CredentialsCard schoolName={state.created.schoolName} {...state.created.credentials} />
         <div className="flex flex-wrap gap-2">
           <Link href={`/platform/schools/${state.created.schoolId}`} className="btn-primary">Open school</Link>
-          <a href="/platform/new" className="btn-secondary">Create another</a>
+          {/* A full load on purpose: this points at the page we are already on, so a
+              client-side Link would leave state.created set and never show the form again. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/platform/schools/new" className="btn-secondary">Create another</a>
         </div>
       </div>
     )

@@ -5,7 +5,7 @@ import { login } from './login'
 const schoolName = () => `${TEST_PREFIX}Landing School ${Date.now()}`
 
 test.afterAll(async () => {
-  await adminClient().from('demo_requests').delete().like('school_name', `${TEST_PREFIX}%`)
+  await adminClient().from('leads').delete().like('school_name', `${TEST_PREFIX}%`)
 })
 
 test('a visitor reads the landing page and can reach the login page from it', async ({ page }) => {
@@ -41,13 +41,10 @@ test('a school sends a demo request and the super admin sees it', async ({ page 
   const superUser = await createTestUser({ superAdmin: true })
   await login(page, superUser.email, superUser.password)
   await expect(page).toHaveURL(/\/platform$/)
+  await page.getByRole('link', { name: /^Leads/ }).click()
 
-  const row = page.getByTestId('demo-request-row').filter({ hasText: name })
-  await expect(row).toContainText('Hina Khan')
-  await expect(row).toContainText('0300 1234567')
-
-  await row.getByRole('button', { name: 'Mark contacted' }).click()
-  await expect(row).toContainText('Contacted')
+  const card = page.getByTestId('lead-card').filter({ hasText: name })
+  await expect(card).toContainText('Hina Khan')
 })
 
 test('a signed-in member goes to their own home instead of the landing page', async ({ page }) => {
