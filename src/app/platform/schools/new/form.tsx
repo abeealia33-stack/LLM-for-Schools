@@ -33,10 +33,19 @@ function Field(props: {
   )
 }
 
-export function NewSchoolForm({ timeZones }: { timeZones: string[] }) {
-  const [state, action] = useActionState(createSchoolAction, initial)
-  const [slug, setSlug] = useState(state.values.slug ?? '')
-  const [slugEdited, setSlugEdited] = useState(Boolean(state.values.slug))
+export function NewSchoolForm({
+  timeZones,
+  leadId = null,
+  prefill = {},
+}: {
+  timeZones: string[]
+  leadId?: string | null
+  prefill?: Record<string, string>
+}) {
+  const [state, action] = useActionState(createSchoolAction.bind(null, leadId), initial)
+  const v = { ...prefill, ...state.values }
+  const [slug, setSlug] = useState(v.slug ?? slugify(v.name ?? ''))
+  const [slugEdited, setSlugEdited] = useState(Boolean(v.slug))
 
   if (state.created) {
     return (
@@ -54,7 +63,6 @@ export function NewSchoolForm({ timeZones }: { timeZones: string[] }) {
     )
   }
 
-  const v = state.values
   const e = state.errors
   return (
     <form action={action} className="space-y-6">

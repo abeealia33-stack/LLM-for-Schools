@@ -25,6 +25,7 @@ export async function createSchoolWithAdmin(
   admin: SupabaseClient,
   input: NewSchoolInput,
   accountDomain: string,
+  leadId?: string,
 ): Promise<{ schoolId: string; credentials: MemberResult }> {
   const { data: school, error } = await admin
     .from('schools')
@@ -49,6 +50,14 @@ export async function createSchoolWithAdmin(
       { ...input.admin, schoolId: school.id, schoolSlug: input.slug, role: 'admin', usernameBase: 'admin' },
       accountDomain,
     )
+    // SA-14: the lead and the school each link to the other from here on.
+    if (leadId) {
+      const { error: lErr } = await admin
+        .from('leads')
+        .update({ school_id: school.id })
+        .eq('id', leadId)
+      if (lErr) throw lErr
+    }
     return { schoolId: school.id, credentials }
   } catch (e) {
     // addMember removes any account it created; the membership cascades with the school

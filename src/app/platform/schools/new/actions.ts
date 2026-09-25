@@ -14,7 +14,11 @@ export type NewSchoolState = {
   created: { schoolId: string; schoolName: string; credentials: MemberResult } | null
 }
 
-export async function createSchoolAction(_prev: NewSchoolState, formData: FormData): Promise<NewSchoolState> {
+export async function createSchoolAction(
+  leadId: string | null,
+  _prev: NewSchoolState,
+  formData: FormData,
+): Promise<NewSchoolState> {
   await requireSuperAdmin()
   const values = Object.fromEntries([...formData.entries()].map(([k, v]) => [k, String(v)]))
 
@@ -26,8 +30,11 @@ export async function createSchoolAction(_prev: NewSchoolState, formData: FormDa
       createAdminClient(),
       parsed.data,
       serverEnv().accountEmailDomain,
+      leadId ?? undefined,
     )
     revalidatePath('/platform')
+    revalidatePath('/platform/schools')
+    if (leadId) revalidatePath(`/platform/leads/${leadId}`)
     return { errors: {}, values: {}, created: { schoolId, schoolName: parsed.data.name, credentials } }
   } catch (e) {
     if (e instanceof SlugTakenError) return { errors: { slug: e.message }, values, created: null }
