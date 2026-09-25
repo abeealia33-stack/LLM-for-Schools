@@ -46,6 +46,7 @@ export function LeadFiltersBar({ filters }: { filters: LeadFilters }) {
         <button type="submit" className="btn-primary px-3 py-1.5 text-sm">Apply</button>
         {/* A full load on purpose: these inputs are uncontrolled, so a client-side Link
             would change the URL while leaving what you typed sitting in the boxes. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a href="/platform/leads?view=table" className="btn-secondary px-3 py-1.5 text-sm">Clear</a>
       </div>
     </form>
