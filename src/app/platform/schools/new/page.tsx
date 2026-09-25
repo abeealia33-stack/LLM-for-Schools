@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import { z } from 'zod'
 import { requireSuperAdmin } from '@/lib/auth/guards'
 import { createClient } from '@/lib/supabase/server'
@@ -18,21 +17,16 @@ export default async function NewSchoolPage({
   const leadId = leadParam && z.uuid().safeParse(leadParam).success ? leadParam : null
   const lead = leadId ? await leadById(await createClient(), leadId) : null
 
-  // Already converted: sending them to the school beats creating a second one.
-  if (lead?.schoolId) {
-    return (
-      <div className="max-w-xl space-y-3">
-        <h1 className="text-2xl font-semibold">Already a school</h1>
-        <p className="text-gray-700">“{lead.schoolName}” has already been created on ClassBoard.</p>
-        <Link href={`/platform/schools/${lead.schoolId}`} className="btn-primary">Open the school</Link>
-      </div>
-    )
-  }
+  // Already converted: the form offers the school instead of a second one. The check lives
+  // in the form, not here, so that creating a school does not unmount the card showing its
+  // temporary password — this page re-renders the moment the action returns.
+  const existingSchool =
+    lead?.schoolId ? { id: lead.schoolId, name: lead.schoolName } : null
 
   return (
     <div className="max-w-xl space-y-4">
-      <h1 className="text-2xl font-semibold">New school</h1>
-      {lead && (
+      <h1 className="text-2xl font-semibold">{existingSchool ? 'Already a school' : 'New school'}</h1>
+      {lead && !existingSchool && (
         <p className="rounded-lg border border-green-300 bg-green-50 p-3 text-sm">
           Filled in from the lead for <strong>{lead.schoolName}</strong>. Check every field before creating.
         </p>
@@ -40,6 +34,7 @@ export default async function NewSchoolPage({
       <NewSchoolForm
         timeZones={timeZones}
         leadId={lead?.id ?? null}
+        existingSchool={existingSchool}
         prefill={
           lead
             ? {

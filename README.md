@@ -43,3 +43,27 @@ Then `npm run dev` and open http://localhost:3000.
 - A `'use server'` module may only export async functions. Form state types and their initial values belong in
   a plain module (see `src/lib/marketing/form-state.ts`), not next to the action.
 - Marketing pages use the ink-and-paper palette defined in `src/app/globals.css`; the app itself stays light.
+
+## Features
+
+### Super admin leads pipeline
+
+Leads from the website form land in `leads` and move through
+New → Contacted → Demo scheduled → Demo done → Proposal sent → Won / Lost.
+`/platform` shows unseen leads, follow-ups due today and the pipeline numbers;
+`/platform/leads` is the board and table; a won lead becomes a school in one step.
+
+Every stage change goes through `move_lead_stage()` in the database, which writes the
+stage and its timeline event in one transaction and timestamps it from the database
+clock — an app server whose clock drifts would otherwise stamp a move as happening
+before the lead existed, and SA-10 counts days in stage from that column.
+
+Not built yet:
+- **SA-09 email.** The app sends no mail. `src/lib/leads/notify.ts` is the seam;
+  the in-app badge is the half that works today.
+- **The "Contact us" form.** `leads.source` exists and the pipeline handles it;
+  only the landing page form is missing.
+- **SA-04 and the SA-05 gap.** Acting inside a school, the audit log that needs,
+  and resetting non-admin passwords from `/platform`.
+- **SA-01's 404.** `/platform` redirects a non-super-admin to their own home rather
+  than returning a 404, which would confirm nothing about what exists.

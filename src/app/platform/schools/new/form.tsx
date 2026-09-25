@@ -37,15 +37,29 @@ export function NewSchoolForm({
   timeZones,
   leadId = null,
   prefill = {},
+  existingSchool = null,
 }: {
   timeZones: string[]
   leadId?: string | null
   prefill?: Record<string, string>
+  /** Set when this lead already became a school. Checked below state.created, never above
+      it: the page re-renders after the action, and short-circuiting there would throw the
+      form away along with the temporary password it is showing for the only time. */
+  existingSchool?: { id: string; name: string } | null
 }) {
   const [state, action] = useActionState(createSchoolAction.bind(null, leadId), initial)
   const v = { ...prefill, ...state.values }
   const [slug, setSlug] = useState(v.slug ?? slugify(v.name ?? ''))
   const [slugEdited, setSlugEdited] = useState(Boolean(v.slug))
+
+  if (!state.created && existingSchool) {
+    return (
+      <div className="space-y-3">
+        <p className="text-gray-700">“{existingSchool.name}” has already been created on ClassBoard.</p>
+        <Link href={`/platform/schools/${existingSchool.id}`} className="btn-primary">Open the school</Link>
+      </div>
+    )
+  }
 
   if (state.created) {
     return (
