@@ -1,91 +1,127 @@
 import Link from 'next/link'
 import { requireSuperAdmin } from '@/lib/auth/guards'
 import { createClient } from '@/lib/supabase/server'
-import { listDemoRequests } from '@/lib/marketing/demo-requests'
-import { DemoRequestsPanel } from '@/components/platform/demo-requests-panel'
+import { dueFollowUps, listLeads, unseenLeadCount } from '@/lib/leads/leads'
+import { parseLeadFilters } from '@/lib/leads/validation'
+import { summarise } from '@/lib/leads/summary'
+import { LEAD_STAGES, LOST_REASON_LABELS, STAGE_LABELS } from '@/lib/leads/stages'
+import { StatTiles } from '@/components/platform/stat-tiles'
 
-type OverviewRow = {
-  id: string
-  name: string
-  slug: string
-  city: string | null
-  status: 'active' | 'suspended'
-  admin_count: number
-  teacher_count: number
-  student_count: number
-  last_activity: string
-}
-
-export default async function SchoolsPage({
+export default async function PlatformDashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
-  await requireSuperAdmin()
-  const { q = '' } = await searchParams
+  const ctx = await requireSuperAdmin()
+  const params = await searchParams
+  const filters = parseLeadFilters(params)
   const supabase = await createClient()
-  const { data, error } = await supabase.rpc('platform_school_overview')
-  if (error) throw error
-  const demoRequests = await listDemoRequests(supabase)
+  const today = new Date().toISOString().slice(0, 10)
 
-  const term = q.trim().toLowerCase()
-  const rows = (data as OverviewRow[]).filter(
-    (r) => !term || r.name.toLowerCase().includes(term) || (r.city ?? '').toLowerCase().includes(term),
-  )
+  const [leads, due, unseen] = await Promise.all([
+    listLeads(supabase, filters),
+    dueFollowUps(supabase, today),
+    unseenLeadCount(supabase),
+  ])
+  const stats = summarise(leads, new Date())
 
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Schools</h1>
-        <Link href="/platform/new" className="btn-primary">+ New school</Link>
+        <h1 className="text-2xl font-semibold">Welcome back, {ctx.fullName}</h1>
+        <Link href="/platform/leads" className="btn-primary">Open the pipeline</Link>
       </div>
 
-      <form className="max-w-sm">
-        <input name="q" defaultValue={q} placeholder="Search by name or city" className="input" />
-      </form>
-
-      {rows.length === 0 ? (
-        <p className="text-gray-600">{term ? 'No schools match your search.' : 'No schools yet.'}</p>
-      ) : (
-        <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-gray-50 text-gray-600">
-              <tr>
-                <th className="px-4 py-2">School</th>
-                <th className="px-4 py-2">City</th>
-                <th className="px-4 py-2 text-right">Teachers</th>
-                <th className="px-4 py-2 text-right">Students</th>
-                <th className="px-4 py-2">Last activity</th>
-                <th className="px-4 py-2">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="border-t border-gray-100">
-                  <td className="px-4 py-2">
-                    <Link href={`/platform/schools/${r.id}`} className="font-medium text-blue-700 underline">
-                      {r.name}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-2">{r.city ?? '—'}</td>
-                  <td className="px-4 py-2 text-right">{r.teacher_count}</td>
-                  <td className="px-4 py-2 text-right">{r.student_count}</td>
-                  <td className="px-4 py-2">{new Date(r.last_activity).toLocaleDateString('en-GB')}</td>
-                  <td className="px-4 py-2">
-                    {r.status === 'active' ? (
-                      <span className="text-green-700">● Active</span>
-                    ) : (
-                      <span className="text-red-700">● Suspended</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {unseen > 0 && (
+        <p className="rounded-lg border border-blue-300 bg-blue-50 p-3" data-testid="unseen-leads">
+          <Link href="/platform/leads" className="font-medium text-blue-800 underline">
+            {unseen} new {unseen === 1 ? 'lead' : 'leads'} nobody has opened yet
+          </Link>
+        </p>
       )}
 
-      <DemoRequestsPanel rows={demoRequests} />
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Due today</h2>
+        {due.length === 0 ? (
+          <p className="text-gray-600">Nothing to chase today.</p>
+        ) : (
+          <ul className="space-y-2" data-testid="due-today">
+            {due.map((lead) => (
+              <li key={lead.id} className="card flex flex-wrap items-center justify-between gap-3">
+                <Link href={`/platform/leads/${lead.id}`} className="font-medium text-blue-700 underline">
+                  {lead.schoolName}
+                </Link>
+                <span className={lead.nextFollowUpAt! < today ? 'text-sm text-red-700' : 'text-sm text-gray-600'}>
+                  {lead.nextFollowUpAt! < today ? `Overdue since ${lead.nextFollowUpAt}` : 'Due today'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">Pipeline</h2>
+          {/* SA-16: the same date range the table view uses, so the two never disagree. */}
+          <form className="flex flex-wrap items-end gap-2">
+            <label className="block">
+              <span className="text-xs text-gray-600">From</span>
+              <input type="date" name="from" defaultValue={filters.from ?? ''} className="input mt-0" />
+            </label>
+            <label className="block">
+              <span className="text-xs text-gray-600">To</span>
+              <input type="date" name="to" defaultValue={filters.to ?? ''} className="input mt-0" />
+            </label>
+            <button type="submit" className="btn-secondary px-3 py-1.5 text-sm">Apply</button>
+          </form>
+        </div>
+
+        <StatTiles
+          stats={[
+            { label: 'New this week', value: stats.newThisWeek },
+            { label: 'New this month', value: stats.newThisMonth },
+            { label: 'Win rate', value: stats.winRate === null ? '—' : `${Math.round(stats.winRate * 100)}%` },
+            { label: 'Open leads', value: leads.filter((l) => l.stage !== 'won' && l.stage !== 'lost').length },
+          ]}
+        />
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="card">
+            <h3 className="font-medium">By stage</h3>
+            <ul className="mt-2 space-y-1 text-sm">
+              {LEAD_STAGES.map((stage) => (
+                <li key={stage} className="flex justify-between">
+                  <span className="text-gray-600">{STAGE_LABELS[stage]}</span>
+                  <span>{stats.byStage[stage]}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="card">
+            <h3 className="font-medium">By form</h3>
+            <ul className="mt-2 space-y-1 text-sm">
+              <li className="flex justify-between"><span className="text-gray-600">Request a demo</span><span>{stats.bySource.demo}</span></li>
+              <li className="flex justify-between"><span className="text-gray-600">Contact us</span><span>{stats.bySource.contact}</span></li>
+            </ul>
+          </div>
+          <div className="card">
+            <h3 className="font-medium">Why we lose</h3>
+            {stats.topLostReasons.length === 0 ? (
+              <p className="mt-2 text-sm text-gray-600">Nothing lost yet.</p>
+            ) : (
+              <ul className="mt-2 space-y-1 text-sm">
+                {stats.topLostReasons.map(({ reason, count }) => (
+                  <li key={reason} className="flex justify-between">
+                    <span className="text-gray-600">{LOST_REASON_LABELS[reason]}</span>
+                    <span>{count}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </section>
     </div>
   )
 }

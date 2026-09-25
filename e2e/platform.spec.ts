@@ -9,6 +9,7 @@ test('super admin creates a school; its admin sets a password and reaches the ad
 
   await login(page, boss.email, boss.password)
   await expect(page).toHaveURL(/\/platform$/)
+  await page.getByRole('link', { name: 'Schools' }).click()
   await page.getByRole('link', { name: '+ New school' }).click()
 
   await page.getByLabel('School name').fill('E2E Test School')
