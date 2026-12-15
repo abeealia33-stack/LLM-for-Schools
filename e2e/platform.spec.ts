@@ -9,6 +9,7 @@ test('super admin creates a school; its admin sets a password and reaches the ad
 
   await login(page, boss.email, boss.password)
   await expect(page).toHaveURL(/\/platform$/)
+  await page.getByRole('link', { name: 'Schools' }).click()
   await page.getByRole('link', { name: '+ New school' }).click()
 
   await page.getByLabel('School name').fill('E2E Test School')
@@ -31,7 +32,7 @@ test('super admin creates a school; its admin sets a password and reaches the ad
   await page.getByRole('button', { name: 'Save password' }).click()
 
   await expect(page).toHaveURL(/\/admin$/)
-  await expect(page.getByRole('heading', { name: 'E2E Test School' })).toBeVisible()
+  await expect(page.getByTestId('school-name')).toHaveText('E2E Test School')
 })
 
 test('suspending a school blocks its admin at login; reactivating restores access', async ({ page }) => {

@@ -2,7 +2,9 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { publicEnv } from '@/lib/env'
 
-const PUBLIC_PATHS = ['/login']
+const PUBLIC_PREFIXES = ['/login']
+// The landing page is the only public page matched exactly: every other path is behind sign-in.
+const PUBLIC_EXACT = ['/']
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request })
@@ -24,7 +26,8 @@ export async function updateSession(request: NextRequest) {
   // Do not put code between client creation and getClaims(): it refreshes the token.
   const { data } = await supabase.auth.getClaims()
   const signedIn = Boolean(data?.claims)
-  const isPublic = PUBLIC_PATHS.some((p) => request.nextUrl.pathname.startsWith(p))
+  const path = request.nextUrl.pathname
+  const isPublic = PUBLIC_EXACT.includes(path) || PUBLIC_PREFIXES.some((p) => path.startsWith(p))
 
   if (!signedIn && !isPublic) {
     const url = request.nextUrl.clone()

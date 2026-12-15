@@ -6,10 +6,23 @@ export function CredentialsCard(props: {
   schoolName: string
   fullName: string
   login: string
-  temporaryPassword: string
+  temporaryPassword: string | null
 }) {
   const [copied, setCopied] = useState(false)
-  const message = () => credentialsMessage({ ...props, appUrl: window.location.origin })
+  const message = () =>
+    credentialsMessage({ ...props, temporaryPassword: props.temporaryPassword ?? '', appUrl: window.location.origin })
+
+  if (props.temporaryPassword === null) {
+    return (
+      <div className="card space-y-1 border-blue-300 bg-blue-50" data-testid="credentials-linked">
+        <p className="font-medium">{props.fullName} was added</p>
+        <p className="text-sm text-gray-700">
+          They already have a ClassBoard account (<span className="font-mono">{props.login}</span>) and log in with
+          their existing password.
+        </p>
+      </div>
+    )
+  }
 
   return (
     <div className="card space-y-3 border-green-300 bg-green-50" data-testid="credentials-card">

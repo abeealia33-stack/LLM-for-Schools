@@ -79,6 +79,11 @@ export async function addMember(
 
 export async function cleanupTestData() {
   const admin = adminClient()
+  const { data: testSchools } = await admin.from('schools').select('id').like('slug', `${TEST_PREFIX}%`)
+  for (const s of testSchools ?? []) {
+    const { data: files } = await admin.storage.from('school-logos').list(s.id)
+    if (files?.length) await admin.storage.from('school-logos').remove(files.map((f) => `${s.id}/${f.name}`))
+  }
   await admin.from('schools').delete().like('slug', `${TEST_PREFIX}%`)
   // listUsers is paginated; test runs create well under 1000 users
   const { data } = await admin.auth.admin.listUsers({ perPage: 1000 })
@@ -89,4 +94,49 @@ export async function cleanupTestData() {
       await admin.auth.admin.deleteUser(u.id)
     }
   }
+}
+
+export async function createTestClass(
+  schoolId: string,
+  opts: { name?: string; classTeacherId?: string | null } = {},
+): Promise<{ id: string; name: string }> {
+  const { data, error } = await adminClient()
+    .from('classes')
+    .insert({
+      school_id: schoolId,
+      name: opts.name ?? `Class ${randomUUID().slice(0, 6)}`,
+      class_teacher_id: opts.classTeacherId ?? null,
+    })
+    .select('id, name')
+    .single()
+  if (error) throw error
+  return data
+}
+
+export async function createTestStudent(
+  schoolId: string,
+  classId: string,
+  opts: { rollNo?: string; guardianId?: string } = {},
+): Promise<{ user: TestUser; studentId: string }> {
+  const user = await createTestUser({ fullName: 'Test Student' })
+  await addMember(schoolId, user.id, 'student')
+  const { data, error } = await adminClient()
+    .from('students')
+    .insert({
+      school_id: schoolId,
+      class_id: classId,
+      user_id: user.id,
+      full_name: 'Test Student',
+      roll_no: opts.rollNo ?? randomUUID().slice(0, 6),
+    })
+    .select('id')
+    .single()
+  if (error) throw error
+  if (opts.guardianId) {
+    const { error: gErr } = await adminClient()
+      .from('guardian_students')
+      .insert({ school_id: schoolId, guardian_user_id: opts.guardianId, student_id: data.id })
+    if (gErr) throw gErr
+  }
+  return { user, studentId: data.id }
 }

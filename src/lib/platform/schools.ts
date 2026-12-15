@@ -1,8 +1,8 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { bestEffort } from '@/lib/accounts/best-effort'
-import { createAccount, type Credentials } from '@/lib/accounts/create-account'
-import { generateTempPassword } from '@/lib/accounts/temp-password'
+import { addMember, type MemberResult } from '@/lib/accounts/add-member'
+import { resetPassword } from '@/lib/accounts/security'
 import type { AdminAccountInput, NewSchoolInput } from './validation'
 
 export class SlugTakenError extends Error {
@@ -25,7 +25,8 @@ export async function createSchoolWithAdmin(
   admin: SupabaseClient,
   input: NewSchoolInput,
   accountDomain: string,
-): Promise<{ schoolId: string; credentials: Credentials }> {
+  leadId?: string,
+): Promise<{ schoolId: string; credentials: MemberResult }> {
   const { data: school, error } = await admin
     .from('schools')
     .insert({
@@ -43,23 +44,23 @@ export async function createSchoolWithAdmin(
     throw error
   }
 
-  let credentials: Credentials | null = null
   try {
-    credentials = await createAccount(
+    const credentials = await addMember(
       admin,
-      { ...input.admin, usernameBase: 'admin', schoolSlug: input.slug },
+      { ...input.admin, schoolId: school.id, schoolSlug: input.slug, role: 'admin', usernameBase: 'admin' },
       accountDomain,
     )
-    const { error: mErr } = await admin
-      .from('memberships')
-      .insert({ school_id: school.id, user_id: credentials.userId, role: 'admin' })
-    if (mErr) throw mErr
+    // SA-14: the lead and the school each link to the other from here on.
+    if (leadId) {
+      const { error: lErr } = await admin
+        .from('leads')
+        .update({ school_id: school.id })
+        .eq('id', leadId)
+      if (lErr) throw lErr
+    }
     return { schoolId: school.id, credentials }
   } catch (e) {
-    if (credentials) {
-      const userId = credentials.userId
-      await bestEffort(`delete auth user ${userId}`, () => admin.auth.admin.deleteUser(userId))
-    }
+    // addMember removes any account it created; the membership cascades with the school
     await bestEffort(`delete school ${school.id}`, () => admin.from('schools').delete().eq('id', school.id))
     throw e
   }
@@ -70,24 +71,14 @@ export async function addSchoolAdmin(
   schoolId: string,
   input: AdminAccountInput,
   accountDomain: string,
-): Promise<Credentials> {
+): Promise<MemberResult> {
   const { data: school, error } = await admin.from('schools').select('slug').eq('id', schoolId).single()
   if (error) throw error
-
-  const credentials = await createAccount(
+  return addMember(
     admin,
-    { ...input, usernameBase: 'admin', schoolSlug: school.slug },
+    { ...input, schoolId, schoolSlug: school.slug, role: 'admin', usernameBase: 'admin' },
     accountDomain,
   )
-  const { error: mErr } = await admin
-    .from('memberships')
-    .insert({ school_id: schoolId, user_id: credentials.userId, role: 'admin' })
-  if (mErr) {
-    const userId = credentials.userId
-    await bestEffort(`delete auth user ${userId}`, () => admin.auth.admin.deleteUser(userId))
-    throw mErr
-  }
-  return credentials
 }
 
 async function activeAdminIds(admin: SupabaseClient, schoolId: string): Promise<string[]> {
@@ -119,19 +110,7 @@ export async function resetSchoolAdminPassword(
   userId: string,
 ): Promise<{ login: string; temporaryPassword: string }> {
   if (!(await activeAdminIds(admin, schoolId)).includes(userId)) throw new NotSchoolAdminError()
-
-  const temporaryPassword = generateTempPassword()
-  const { error } = await admin.auth.admin.updateUserById(userId, { password: temporaryPassword })
-  if (error) throw error
-
-  const { data: profile, error: pErr } = await admin
-    .from('profiles')
-    .update({ must_change_password: true })
-    .eq('id', userId)
-    .select('email, username')
-    .single()
-  if (pErr) throw pErr
-  return { login: profile.email ?? profile.username, temporaryPassword }
+  return resetPassword(admin, userId)
 }
 
 export async function setSchoolStatus(
